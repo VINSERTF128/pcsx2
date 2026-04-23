@@ -25,6 +25,7 @@
 #include "DebugTools/MipsStackWalk.h"
 #include "BreakpointWindow.h"
 #include "wx/busyinfo.h"
+#include "DebugTools/gdb/PCSX2Interface.h"
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -282,7 +283,11 @@ DisassemblyDialog::DisassemblyDialog(wxWindow* parent) :
 	Bind(wxEVT_BUTTON, &DisassemblyDialog::onBreakpointClicked, this, breakpointButton->GetId());
 	topRowSizer->Add(breakpointButton);
 
-	helpButton = new wxButton(panel, wxID_ANY, L"Help");
+	gdbButton = new wxButton(panel, wxID_ANY, L"Enable GDB");
+	Bind(wxEVT_BUTTON, &DisassemblyDialog::onToggleGDB, this, gdbButton->GetId());
+	topRowSizer->Add(gdbButton);
+
+	helpButton = new wxButton( panel, wxID_ANY, L"Help");
 	Bind(wxEVT_BUTTON, &DisassemblyDialog::onHelpClicked, this, helpButton->GetId());
 	topRowSizer->Add(helpButton);
 
@@ -307,7 +312,10 @@ DisassemblyDialog::DisassemblyDialog(wxWindow* parent) :
 	if (width != 0 && height != 0)
 		SetSize(width, height);
 
-	setDebugMode(true, true);
+	setDebugMode(true,true);
+
+	// Not sure when all the stuff allocated here gets deallocated, so I just won't explicitly deallocate this!
+	gdbInterface = new GDB::PCSX2Interface(this);
 }
 
 void DisassemblyDialog::onSizeEvent(wxSizeEvent& event)
@@ -377,6 +385,20 @@ void DisassemblyDialog::onPageChanging(wxCommandEvent& evt)
 	}
 }
 
+void DisassemblyDialog::pauseExecution() {
+	if (!r5900Debug.isCpuPaused()) r5900Debug.pauseCpu();
+	gotoPc();
+}
+
+void DisassemblyDialog::resumeExecution() {
+	if (r5900Debug.isCpuPaused()) {
+		// If the current PC is on a breakpoint, the user doesn't want to do nothing.
+		CBreakPoints::SetSkipFirst(BREAKPOINT_EE, r5900Debug.getPC());
+		CBreakPoints::SetSkipFirst(BREAKPOINT_IOP, r3000Debug.getPC());
+		r5900Debug.resumeCpu();
+	}
+}
+
 void DisassemblyDialog::stepOver()
 {
 	if (!r5900Debug.isAlive() || !r5900Debug.isCpuPaused() || currentCpu == NULL)
@@ -427,7 +449,6 @@ void DisassemblyDialog::stepOver()
 	CBreakPoints::AddBreakPoint(debug->getCpuType(), breakpointAddress, true);
 	r5900Debug.resumeCpu();
 }
-
 
 void DisassemblyDialog::stepInto()
 {
@@ -496,6 +517,17 @@ void DisassemblyDialog::onBreakpointClicked(wxCommandEvent& evt)
 	{
 		bpw.addBreakpoint();
 		update();
+	}
+}
+
+void DisassemblyDialog::onToggleGDB(wxCommandEvent& evt) {
+	if (gdbInterface->IsEnabled() || gdbInterface->IsListening()) {
+		if (gdbInterface->IsListening()) gdbInterface->StopListening();
+		else gdbInterface->Disable();
+		gdbButton->SetLabel("Enable GDB");
+	} else {
+		gdbInterface->EnableInSeparateThread();
+		gdbButton->SetLabel("Disable GDB");
 	}
 }
 
