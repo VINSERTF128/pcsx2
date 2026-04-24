@@ -182,9 +182,9 @@ static inline int gdbStubCtxIfTgtMemRead(PGDBSTUBCTXINT pThis, GDBTGTMEMADDR Gdb
 /**
 * Wrapper for the pre-packet processing callback.
 */
-static inline void gdbStubCtxIfPrePkt(PGDBSTUBCTXINT pThis, const char* pktBuf, uint16_t pktLen)
+static inline void gdbStubCtxIfPrePkt(PGDBSTUBCTXINT pThis, const uint8_t* pktBuf, uint16_t pktLen)
 {
-    pThis->pIf->pfnPktCb(pThis, pktBuf, pktLen, pThis->pvUser);
+    pThis->pIf->pfnPktCb(pThis, (const char*)pktBuf, pktLen, pThis->pvUser);
 }
 
 
@@ -411,9 +411,9 @@ static inline char gdbStubCtxHexToChr(uint8_t uHex)
  *
  * @todo Allow using optimized variants of memchr.
  */
-static void *gdbStubCtxMemchr(const void *pv, uint8_t ch, size_t cb)
+static const uint8_t *gdbStubCtxMemchr(const void *pv, uint8_t ch, size_t cb)
 {
-    uint8_t *pb = (uint8_t *)pv;
+    const uint8_t *pb = (const uint8_t *)pv;
 
     while (cb--)
     {
@@ -423,6 +423,11 @@ static void *gdbStubCtxMemchr(const void *pv, uint8_t ch, size_t cb)
     }
 
     return NULL;
+}
+
+static uint8_t *gdbStubCtxMemchrMutable(void *pv, uint8_t ch, size_t cb)
+{
+    return (uint8_t *)gdbStubCtxMemchr(pv, ch, cb);
 }
 
 
@@ -1082,7 +1087,7 @@ static int gdbStubCtxReplySend(PGDBSTUBCTXINT pThis, const uint8_t *pbReplyPkt, 
 static int gdbStubCtxReplySendOkData(PGDBSTUBCTXINT pThis)
 {
     char achOk[2] = { 'O', 'K' };
-    return gdbStubCtxReplySendData(pThis, &achOk[0], sizeof(achOk));
+    return gdbStubCtxReplySendData(pThis, (const uint8_t *)&achOk[0], sizeof(achOk));
 }
 
 
@@ -1095,7 +1100,7 @@ static int gdbStubCtxReplySendOkData(PGDBSTUBCTXINT pThis)
 static int gdbStubCtxReplySendOk(PGDBSTUBCTXINT pThis)
 {
     char achOk[2] = { 'O', 'K' };
-    return gdbStubCtxReplySend(pThis, &achOk[0], sizeof(achOk));
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)&achOk[0], sizeof(achOk));
 }
 
 
@@ -1111,7 +1116,7 @@ static int gdbStubCtxReplySendErrData(PGDBSTUBCTXINT pThis, uint8_t uErr)
     char achErr[3] = { 'E', 0, 0 };
     achErr[1] = gdbStubCtxHexToChr(uErr >> 4);
     achErr[2] = gdbStubCtxHexToChr(uErr & 0xf);
-    return gdbStubCtxReplySendData(pThis, &achErr[0], sizeof(achErr));
+    return gdbStubCtxReplySendData(pThis, (const uint8_t *)&achErr[0], sizeof(achErr));
 }
 
 
@@ -1127,7 +1132,7 @@ static int gdbStubCtxReplySendErr(PGDBSTUBCTXINT pThis, uint8_t uErr)
     char achErr[3] = { 'E', 0, 0 };
     achErr[1] = gdbStubCtxHexToChr(uErr >> 4);
     achErr[2] = gdbStubCtxHexToChr(uErr & 0xf);
-    return gdbStubCtxReplySend(pThis, &achErr[0], sizeof(achErr));
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)&achErr[0], sizeof(achErr));
 }
 
 
@@ -1140,7 +1145,7 @@ static int gdbStubCtxReplySendErr(PGDBSTUBCTXINT pThis, uint8_t uErr)
 static int gdbStubCtxReplySendSigTrap(PGDBSTUBCTXINT pThis)
 {
     uint8_t achSigTrap[3] = { 'S', '0', '5' };
-    return gdbStubCtxReplySend(pThis, &achSigTrap[0], sizeof(achSigTrap));
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)&achSigTrap[0], sizeof(achSigTrap));
 }
 
 
@@ -1242,7 +1247,7 @@ static int gdbStubCtxParseTpPktArgs(const uint8_t *pbArgs, size_t cbArgs, GDBSTU
 static int gdbStubCtxPktProcessQueryTStatus(PGDBSTUBCTXINT pThis, const uint8_t *pbArgs, size_t cbArgs)
 {
     char achReply[2] = { 'T', '0' };
-    return gdbStubCtxReplySend(pThis, &achReply[0], sizeof(achReply));
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)&achReply[0], sizeof(achReply));
 }
 
 
@@ -1336,9 +1341,9 @@ static int gdbStubCtxPktProcessQuerySupportedReply(PGDBSTUBCTXINT pThis)
 {
     /** @todo Enhance. */
     if (pThis->fFeatures & GDBSTUBCTX_FEATURES_F_TGT_DESC)
-        return gdbStubCtxReplySend(pThis, "qXfer:features:read+", sizeof("qXfer:features:read+") - 1);
+        return gdbStubCtxReplySend(pThis, (const uint8_t *)"qXfer:features:read+", sizeof("qXfer:features:read+") - 1);
 
-    return gdbStubCtxReplySend(pThis, NULL, 0);
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
 }
 
 
@@ -1458,7 +1463,7 @@ static int gdbStubCtxQueryXferReadReply(PGDBSTUBCTXINT pThis, uint32_t offRead, 
             rc = gdbStubCtxReplySendErr(pThis, GDBSTUB_ERR_NO_MEMORY);
     }
     else if (offRead == cbObj)
-        rc = gdbStubCtxReplySend(pThis, "l", sizeof("l") - 1);
+        rc = gdbStubCtxReplySend(pThis, (const uint8_t *)"l", sizeof("l") - 1);
     else
         rc = gdbStubCtxReplySendErr(pThis, GDBSTUB_ERR_PROTOCOL_VIOLATION);
 
@@ -1529,7 +1534,7 @@ static int gdbStubCtxTgtXmlDescCreate(PGDBSTUBCTXINT pThis)
     pThis->pbTgtXmlDesc = (uint8_t *)gdbStubCtxIfMemAlloc(pThis, 8192);
 	gdbStubCtxMemset(pThis->pbTgtXmlDesc, 0, 8192);
     if (pThis->pbTgtXmlDesc) {
-        uint8_t *pbXmlCur = pThis->pbTgtXmlDesc;
+        char *pbXmlCur = (char *)pThis->pbTgtXmlDesc;
         int len = 0;
 
         len = sprintf(pbXmlCur,
@@ -1627,7 +1632,7 @@ static int gdbStubCtxPktProcessQueryXferFeatRead(PGDBSTUBCTXINT pThis, const uin
             rc = gdbStubCtxReplySendErrSts(pThis, rc);
     }
     else
-        rc = gdbStubCtxReplySend(pThis, NULL, 0); /* Not supported. */
+        rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0); /* Not supported. */
 
     return rc;
 }
@@ -1650,7 +1655,7 @@ static int gdbStubCtxCmdProcess(PGDBSTUBCTXINT pThis, PCGDBSTUBCMD pCmd, const c
         gdbStubOutCtxReset(&pThis->OutCtx);
         int rcCmd = GDBSTUB_INF_SUCCESS;
         if (pCmd)
-            rcCmd = pCmd->pfnCmd(pThis, &pThis->OutCtx.Hlp, pCmd, pszArgs, pThis->pvUser);
+            rcCmd = pCmd->pfnCmd(pThis, &pThis->OutCtx.Hlp, const_cast<void *>(static_cast<const void *>(pCmd)), pszArgs, pThis->pvUser);
         else
             rcCmd = pThis->pIf->pfnMonCmd(pThis, &pThis->OutCtx.Hlp, pszArgs, pThis->pvUser);
         if (rcCmd == GDBSTUB_INF_SUCCESS)
@@ -1712,11 +1717,11 @@ static int gdbStubCtxPktProcessQueryRcmd(PGDBSTUBCTXINT pThis, const uint8_t *pb
         /** @todo Sanitize string. */
 
         /* Look for the first space and take that as the separator between command identifier. */
-        uint8_t *pbDelim = gdbStubCtxMemchr(&szCmd[0], ' ', cbDecoded);
-        if (pbDelim)
+        char *pszDelim = (char *)gdbStubCtxMemchrMutable(&szCmd[0], ' ', cbDecoded);
+        if (pszDelim)
         {
-            *pbDelim = '\0';
-            pszArgs = pbDelim + 1;
+            *pszDelim = '\0';
+            pszArgs = pszDelim + 1;
         }
 
         /* Search for the command. */
@@ -1736,8 +1741,8 @@ static int gdbStubCtxPktProcessQueryRcmd(PGDBSTUBCTXINT pThis, const uint8_t *pb
             && pThis->pIf->pfnMonCmd)
         {
             /* Restore delimiter. */
-            if (pbDelim)
-                *pbDelim = ' ';
+            if (pszDelim)
+                *pszDelim = ' ';
             rc = gdbStubCtxCmdProcess(pThis, NULL, &szCmd[0]);
         }
         else
@@ -1783,7 +1788,7 @@ static int gdbStubCtxPktProcessQuery(PGDBSTUBCTXINT pThis, const uint8_t *pbQuer
             return g_aQPktProcs[i].pfnProc(pThis, pbQuery + cbCmp, cbQuery - cbCmp);
     }
 
-    return gdbStubCtxReplySend(pThis, NULL, 0);
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
 }
 
 
@@ -1886,14 +1891,14 @@ static int gdbStubCtxPktProcessV(PGDBSTUBCTXINT pThis, const uint8_t *pbPktRem, 
         {
             /* Just send the static reply for a query and execute the processor for everything else. */
             if (fQuery)
-                return gdbStubCtxReplySend(pThis, pVProc->pszReplyQ, pVProc->cchReplyQ);
+                return gdbStubCtxReplySend(pThis, (const uint8_t *)pVProc->pszReplyQ, pVProc->cchReplyQ);
 
             /* Execute the handler. */
             return pVProc->pfnProc(pThis, pbPktRem + cchId, cbPktRem - cchId);
         }
     }
 
-    return gdbStubCtxReplySend(pThis, NULL, 0);
+    return gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
 }
 
 /**
@@ -1919,7 +1924,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
                     rc = gdbStubCtxReplySendOk(pThis);
                 }
                 else /* Send empty reply to indicate extended mode is unsupported. */
-                    rc = gdbStubCtxReplySend(pThis, NULL, 0);
+                    rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
                 break;
             }
             case '?':
@@ -2130,7 +2135,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
                             if (rc == GDBSTUB_INF_SUCCESS)
                                 rc = gdbStubCtxReplySendOk(pThis);
                             else if (rc == GDBSTUB_ERR_NOT_SUPPORTED)
-                                rc = gdbStubCtxReplySend(pThis, NULL, 0);
+                                rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
                             else
                                 rc = gdbStubCtxReplySendErrSts(pThis, rc);
                         }
@@ -2144,7 +2149,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
             }
             case 'Z': /* Insert a breakpoint/watchpoint. */
             {
-                GDBSTUBTPTYPE enmTpType = 0;
+                GDBSTUBTPTYPE enmTpType = GDBSTUBTPTYPE_INVALID;
                 GDBTGTMEMADDR GdbTgtTpAddr = 0;
                 uint64_t      uKind = 0;
 
@@ -2155,7 +2160,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
                     if (rc == GDBSTUB_INF_SUCCESS)
                         rc = gdbStubCtxReplySendOk(pThis);
                     else if (rc == GDBSTUB_ERR_NOT_SUPPORTED)
-                        rc = gdbStubCtxReplySend(pThis, NULL, 0);
+                        rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
                     else
                         rc = gdbStubCtxReplySendErrSts(pThis, rc);
                 }
@@ -2165,7 +2170,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
             }
             case 'z': /* Remove a breakpoint/watchpoint. */
             {
-                GDBSTUBTPTYPE enmTpType = 0;
+                GDBSTUBTPTYPE enmTpType = GDBSTUBTPTYPE_INVALID;
                 GDBTGTMEMADDR GdbTgtTpAddr = 0;
                 uint64_t      uKind = 0;
 
@@ -2176,7 +2181,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
                     if (rc == GDBSTUB_INF_SUCCESS)
                         rc = gdbStubCtxReplySendOk(pThis);
                     else if (rc == GDBSTUB_ERR_NOT_SUPPORTED)
-                        rc = gdbStubCtxReplySend(pThis, NULL, 0);
+                        rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
                     else
                         rc = gdbStubCtxReplySendErrSts(pThis, rc);
                 }
@@ -2199,7 +2204,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
                 if (pThis->fExtendedMode) /* No reply if supported. */
                     rc = gdbStubCtxIfTgtRestart(pThis);
                 else
-                    rc = gdbStubCtxReplySend(pThis, NULL, 0);
+                    rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
                 break;
             }
             case 'k': /* Kill target. */
@@ -2209,7 +2214,7 @@ static int gdbStubCtxPktProcess(PGDBSTUBCTXINT pThis)
             }
             default:
                 /* Not supported, send empty reply. */
-                rc = gdbStubCtxReplySend(pThis, NULL, 0);
+                rc = gdbStubCtxReplySend(pThis, (const uint8_t *)NULL, 0);
         }
     }
 
@@ -2255,7 +2260,7 @@ static void gdbStubCtxReset(PGDBSTUBCTXINT pThis)
 static int gdbStubCtxPktBufSearchStart(PGDBSTUBCTXINT pThis, size_t cbData, size_t *pcbProcessed)
 {
     int rc = GDBSTUB_INF_SUCCESS;
-    uint8_t *pbStart = gdbStubCtxMemchr(pThis->pbPktBuf, GDBSTUB_PKT_START, cbData);
+    uint8_t *pbStart = gdbStubCtxMemchrMutable(pThis->pbPktBuf, GDBSTUB_PKT_START, cbData);
     if (pbStart)
     {
         /* Found the start character, align the start to the beginning of the packet buffer and advance the state machine. */
@@ -2294,7 +2299,7 @@ static int gdbStubCtxPktBufSearchStart(PGDBSTUBCTXINT pThis, size_t cbData, size
  */
 static int gdbStubCtxPktBufSearchEnd(PGDBSTUBCTXINT pThis, size_t cbData, size_t *pcbProcessed)
 {
-    uint8_t *pbEnd = gdbStubCtxMemchr(&pThis->pbPktBuf[pThis->offPktBuf], GDBSTUB_PKT_END, cbData);
+    uint8_t *pbEnd = gdbStubCtxMemchrMutable(&pThis->pbPktBuf[pThis->offPktBuf], GDBSTUB_PKT_END, cbData);
     if (pbEnd)
     {
 #if 0 /* This should not be necessary as the escaped character is xored with 0x20 so the search should not trigger. */

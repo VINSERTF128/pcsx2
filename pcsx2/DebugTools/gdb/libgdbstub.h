@@ -29,6 +29,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 
 /** Target address space address. */
 typedef uint64_t GDBTGTMEMADDR;
@@ -510,5 +514,9 @@ int GDBStubCtxRun(GDBSTUBCTX hCtx);
  * @param   hCtx                    The GDB stub context handle.
  */
 int GDBStubCtxReset(GDBSTUBCTX hCtx);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* __libgdbstub_h */

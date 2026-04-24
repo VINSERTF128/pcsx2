@@ -552,7 +552,10 @@ namespace R3000A
 			if (not_number_pos == std::string::npos)
 				return false;
 
-			return ((!g_GameStarted || EmuConfig.HostFs) && 0 == path.compare(0, 4, "host") && path[not_number_pos] == ':');
+			// Preserve host: access for ELF boots after the game has started.
+			// The actual filesystem access is still sandboxed to hostRoot by host_path().
+			const bool host_enabled = !g_GameStarted || EmuConfig.HostFs || (!hostRoot.empty() && Path::IsAbsolute(hostRoot));
+			return (host_enabled && 0 == path.compare(0, 4, "host") && path[not_number_pos] == ':');
 		}
 
 		int open_HLE()

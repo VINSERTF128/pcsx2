@@ -2,13 +2,10 @@
 #include "PCSX2Interface.h"
 #include <R5900.h>
 #include "DebugTools/DebugInterface.h"
-#include "Debugger/DisassemblyDialog.h"
-#include "AppCoreThread.h"
-#include "App.h"
-
-extern "C" {
-	#include "gdb.h"
-}
+#include "gui/Debugger/DisassemblyDialog.h"
+#include "gui/AppCoreThread.h"
+#include "gui/App.h"
+#include "gdb.h"
 
 
 // todo:

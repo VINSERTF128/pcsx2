@@ -1149,6 +1149,19 @@ set(pcsx2DebugToolsSources
 	DebugTools/DisVU1Micro.cpp
 	DebugTools/BiosDebugData.cpp)
 
+if(WIN32)
+	list(APPEND pcsx2DebugToolsSources
+		DebugTools/gdb/cpp_gdb.cpp
+		DebugTools/gdb/gdb-stub.c
+		DebugTools/gdb/PCSX2Interface.cpp
+		DebugTools/gdb/WinSockInterface.cpp
+	)
+	set_source_files_properties(DebugTools/gdb/gdb-stub.c PROPERTIES
+		LANGUAGE CXX
+		SKIP_PRECOMPILE_HEADERS ON
+	)
+endif()
+
 # DebugTools headers
 set(pcsx2DebugToolsHeaders
 	DebugTools/DebugInterface.h
@@ -1165,6 +1178,16 @@ set(pcsx2DebugToolsHeaders
 	DebugTools/DisVUmicro.h
 	DebugTools/DisVUops.h
 	DebugTools/BiosDebugData.h)
+
+if(WIN32)
+	list(APPEND pcsx2DebugToolsHeaders
+		DebugTools/gdb/cpp_gdb.h
+		DebugTools/gdb/gdb.h
+		DebugTools/gdb/libgdbstub.h
+		DebugTools/gdb/PCSX2Interface.h
+		DebugTools/gdb/WinSockInterface.h
+	)
+endif()
 
 # Frontend sources
 set(pcsx2FrontendSources

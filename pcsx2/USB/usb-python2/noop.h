@@ -15,21 +15,22 @@ namespace usb_python2
 			{
 			}
 			~NOOP() {}
-			int Open() { return 0; }
-			int Close() { return 0; }
+
 			int TokenIn(uint8_t* buf, int len) { return len; }
 			int TokenOut(const uint8_t* data, int len) { return len; }
-			int ReadPacket(std::vector<uint8_t>& data) { return 0; }
-			int WritePacket(const std::vector<uint8_t>& data) { return 0; }
-			void ReadIo(std::vector<uint8_t>& data) {}
-			int Reset() { return 0; }
-			bool isPassthrough() { return false; }
+			int Open() override { return 0; }
+			int Close() override { return 0; }
+			int ReadPacket(std::vector<uint8_t>& data) override { return 0; }
+			int WritePacket(const std::vector<uint8_t>& data) override { return 0; }
+			void ReadIo(std::vector<uint8_t>& data) override {}
+			int Reset() override { return 0; }
+			bool isPassthrough() override { return false; }
 
-			void UpdateKeyStates(std::string keybind){};
-			bool GetKeyState(std::string keybind) { return false; };
-			bool GetKeyStateOneShot(std::string keybind) { return false; };
-			double GetKeyStateAnalog(std::string keybind) { return 0; };
-			bool IsAnalogKeybindAvailable(std::string keybind) { return false; };
+			void UpdateKeyStates(TSTDSTRING keybind) override{};
+			bool GetKeyState(TSTDSTRING keybind) override { return false; };
+			bool GetKeyStateOneShot(TSTDSTRING keybind) override { return false; };
+			double GetKeyStateAnalog(TSTDSTRING keybind) override { return 0; };
+			bool IsAnalogKeybindAvailable(TSTDSTRING keybind) override { return false; };
 
 			static const TCHAR* Name()
 			{

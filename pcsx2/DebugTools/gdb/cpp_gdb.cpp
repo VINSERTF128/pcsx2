@@ -4,10 +4,7 @@
 #include <stdio.h>
 
 #include "cpp_gdb.h"
-
-extern "C" {
-    #include "gdb.h"
-}
+#include "gdb.h"
 
 #define _ctx ((GDBSTUBCTX)m_ctx)
 #define _io ((GDBSTUBIOIF*)m_io)

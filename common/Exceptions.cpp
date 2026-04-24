@@ -19,6 +19,7 @@
 #include "CrashHandler.h"
 
 #include <mutex>
+#include <iterator>
 #include "fmt/core.h"
 
 #ifdef _WIN32
